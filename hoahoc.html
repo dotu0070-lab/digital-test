@@ -1,44 +1,53 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta charset="utf-8">
-  <title>Three.js GLB Viewer</title>
-  <style>
-    body { margin: 0; overflow: hidden; }
-    canvas { display: block; }
-  </style>
+    <title>3D Poki-style Game</title>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        canvas { display: block; }
+    </style>
 </head>
 <body>
+
 <script type="module">
-  import * as THREE from "https://unpkg.com/three@0.155.0/build/three.module.js";
-  import { OrbitControls } from "https://unpkg.com/three@0.155.0/examples/jsm/controls/OrbitControls.js";
-  import { GLTFLoader } from "https://unpkg.com/three@0.155.0/examples/jsm/loaders/GLTFLoader.js";
+import { Scene3D, PhysicsLoader, ExtendedObject3D, THREE } from 'https://cdn.jsdelivr.net/npm/enable3d/+esm'
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  document.body.appendChild(renderer.domElement);
+class Game extends Scene3D {
+    async create() {
+        const { lights } = await this.warpSpeed('-ground')
 
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
+        // Load your GLB model
+        this.load.gltf('hoasinh.glb').then(obj => {
+            const model = obj.scene.children[0]
+            model.scale.set(1, 1, 1)
+            this.scene.add(model)
+        })
 
-  const light = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
-  scene.add(light);
+        // Add a moving cube as player
+        const player = new ExtendedObject3D()
+        player.position.set(0, 2, 0)
+        this.add.existing(player)
+        this.physics.add.existing(player, { shape: 'box', mass: 1 })
 
-  const loader = new GLTFLoader();
-  loader.load("hoasinh.glb", (gltf) => {
-      scene.add(gltf.scene);
-  });
+        // Keyboard movement
+        const keys = {}
+        window.addEventListener('keydown', e => keys[e.key] = true)
+        window.addEventListener('keyup', e => keys[e.key] = false)
 
-  camera.position.set(2, 2, 5);
+        this.onUpdate(() => {
+            let force = new THREE.Vector3()
+            if (keys['w']) force.z -= 5
+            if (keys['s']) force.z += 5
+            if (keys['a']) force.x -= 5
+            if (keys['d']) force.x += 5
 
-  function animate() {
-    requestAnimationFrame(animate);
-    controls.update();
-    renderer.render(scene, camera);
-  }
-  animate();
+            player.body.applyForce(force)
+        })
+    }
+}
+
+PhysicsLoader('/ammo', () => new Game().start())
 </script>
+
 </body>
 </html>
